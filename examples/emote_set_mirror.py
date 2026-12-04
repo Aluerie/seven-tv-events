@@ -28,19 +28,21 @@ class EmoteSetMirror:
         self.session = session
         self.emote_set_id = emote_set_id
         self.name = ""
-        self.emotes: dict[str, str] = {}  # emote id -> name used in this set (aliases included)
+        # Name used in this set (aliases included) -> emote ID. Names are unique within a
+        # set, but IDs are not: the same emote can be in it several times under different names.
+        self.emotes: dict[str, str] = {}
         self._buffer: list[seven_tv_events.Dispatch] | None = None  # events that arrive while load() runs
 
     async def load(self) -> None:
         # Events can arrive while the REST request is in flight, and the snapshot may
         # or may not include them. Hold them back and replay them on top of the
         # snapshot: re-applying a change it already has is harmless, since each change
-        # sets or removes one emote by ID.
+        # sets or removes emotes by name.
         self._buffer = []
         try:
             emote_set = await seven_tv_events.rest.fetch_emote_set(self.emote_set_id, session=self.session)
             self.name = emote_set.name
-            self.emotes = {e.id: e.name for e in emote_set.emotes}
+            self.emotes = {e.name: e.id for e in emote_set.emotes}
         finally:
             buffered, self._buffer = self._buffer, None
         print(f"Loaded {self.name!r}: {len(self.emotes)} emotes")
@@ -54,14 +56,14 @@ class EmoteSetMirror:
         for change_type, change in event.body.changes():
             match change_type, change.key:
                 case "pushed", "emotes":
-                    self.emotes[change.value["id"]] = change.value["name"]
+                    self.emotes[change.value["name"]] = change.value["id"]
                     print(f"+ {change.value['name']}")
                 case "pulled", "emotes":
-                    self.emotes.pop(change.old_value["id"], None)
+                    self.emotes.pop(change.old_value["name"], None)
                     print(f"- {change.old_value['name']}")
                 case "updated", "emotes":
-                    self.emotes.pop(change.old_value["id"], None)
-                    self.emotes[change.value["id"]] = change.value["name"]
+                    self.emotes.pop(change.old_value["name"], None)
+                    self.emotes[change.value["name"]] = change.value["id"]
                     print(f"~ {change.old_value['name']} -> {change.value['name']}")
                 case "updated", "name":
                     self.name = change.value

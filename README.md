@@ -134,6 +134,7 @@ These behaviors are not in the official docs:
 - An invalid condition value (e.g. a hex ID as `entitlement.create`'s `id`) gets an `ERROR` (op 6, `"Invalid Subscription Condition"`) instead of an ack, followed by `END_OF_STREAM` with `4002 Invalid Payload` and a `1008` close. The client drops that subscription and reconnects.
 - Some conditions (e.g. `host_id`) make the server end the connection: it sends `END_OF_STREAM` with `4002 Invalid Payload`, then a WebSocket close with the standard code `1008`. The client drops the offending subscription and reconnects instead of treating `4002` as fatal.
 - Wildcard types such as `cosmetic.*` and `emote_set.*` are accepted.
+- An emote set can contain the same emote several times under different names, so emote IDs are not unique within a set. Names are: the server rejects an add or rename that would duplicate one. Key a local copy of a set by name, not by ID.
 
 ## 🛠️ Development
 
